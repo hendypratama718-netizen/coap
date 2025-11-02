@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CoAP Sensor Dashboard</title>
+  <style>
+    :root {
+      --primary: #3498db;
+      --success: #2ecc71;
+      --danger: #e74c3c;
+      --warning: #f39c12;
+      --dark: #2c3e50;
+      --light: #ecf0f1;
+      --gray: #95a5a6;
+    }
+    
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      padding: 20px;
+      color: #333;
+    }
+    
+    .container {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    
+    .header {
+      text-align: center;
+      margin-bottom: 30px;
+      color: white;
+    }
+    
+    .header h1 {
+      font-size: 2.5rem;
+      margin-bottom: 10px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .header .subtitle {
+      font-size: 1.1rem;
+      opacity: 0.9;
+    }
+    
+    .dashboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      margin-bottom: 20px;
+    }
+    
+    .card {
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 15px 40px rgba(0,0,0,0.3);
+    }
+    
+    .card h2 {
+      color: var(--dark);
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid var(--light);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    
+    .card h2 i {
+      color: var(--primary);
+    }
+    
+    .mode-observe { border-left: 5px solid var(--primary); }
+    .mode-nonobserve { border-left: 5px solid var(--warning); }
+    
+    .status-badge {
+      display: inline-block;
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 0.8rem;
+      font-weight: bold;
+      margin-left: auto;
+    }
+    
+    .status-connected { background: var(--success); color: white; }
+    .status-disconnected { background: var(--danger); color: white; }
+    
+    .sensor-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 15px;
+      margin-bottom: 20px;
+    }
+    
+    .sensor-item {
+      text-align: center;
+      padding: 15px;
+      background: var(--light);
+      border-radius: 10px;
+      transition: all 0.3s ease;
+    }
+    
+    .sensor-item:hover {
+      background: #d5dbdb;
+      transform: scale(1.05);
+    }
+    
+    .sensor-value {
+      font-size: 1.8rem;
+      font-weight: bold;
+      color: var(--primary);
+      margin: 10px 0;
+    }
+    
+    .sensor-label {
+      font-size: 0.9rem;
+      color: var(--gray);
+      font-weight: 500;
+    }
+    
+    .sensor-unit {
+      font-size: 0.8rem;
+      color: var(--gray);
+      margin-left: 2px;
+    }
+    
+    .btn {
+      padding: 12px 25px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.3s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    
+    .btn-primary:hover {
+      background: #2980b9;
+      transform: translateY(-2px);
+    }
+    
+    .btn-block {
+      width: 100%;
+      justify-content: center;
+    }
+    
+    .charts-section {
+      margin-bottom: 20px;
+    }
+    
+    .chart-container {
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      margin-bottom: 20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+      height: 300px; /* Fixed height for charts */
+      position: relative;
+    }
+    
+    .chart-container h3 {
+      color: var(--dark);
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.2rem;
+    }
+    
+    .chart-wrapper {
+      height: calc(100% - 40px);
+      width: 100%;
+      position: relative;
+    }
+    
+    .log-section {
+      background: white;
+      border-radius: 15px;
+      padding: 25px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+    }
+    
+    .log-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    
+    .log-table th {
+      background: var(--primary);
+      color: white;
+      padding: 12px 15px;
+      text-align: left;
+      font-weight: 600;
+    }
+    
+    .log-table td {
+      padding: 12px 15px;
+      border-bottom: 1px solid var(--light);
+    }
+    
+    .log-table tr:hover {
+      background: #f8f9fa;
+    }
+    
+    .log-table tr:last-child td {
+      border-bottom: none;
+    }
+    
+    .mode-badge {
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.8rem;
+      font-weight: bold;
+    }
+    
+    .badge-observe { background: #d6eaf8; color: var(--primary); }
+    .badge-nonobserve { background: #fdebd0; color: var(--warning); }
+    
+    .last-update {
+      text-align: right;
+      font-size: 0.8rem;
+      color: var(--gray);
+      margin-top: 10px;
+    }
+    
+    @media (max-width: 1024px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+      }
+      
+      .sensor-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      
+      .chart-container {
+        height: 280px;
+      }
+    }
+    
+    @media (max-width: 768px) {
+      .sensor-grid {
+        grid-template-columns: 1fr;
+      }
+      
+      .header h1 {
+        font-size: 2rem;
+      }
+      
+      .chart-container {
+        height: 250px;
+        padding: 15px;
+      }
+      
+      .chart-container h3 {
+        font-size: 1.1rem;
+        margin-bottom: 10px;
+      }
+    }
+  </style>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+</head>
+<body>
+  <div class="container">
+    <!-- Header -->
+    <div class="header">
+      <h1><i class="fas fa-microchip"></i> CoAP Sensor Dashboard</h1>
+      <div class="subtitle">Real-time Monitoring & Analytics</div>
+    </div>
+
+    <!-- Main Dashboard -->
+    <div class="dashboard">
+      <!-- Observe Mode -->
+      <div class="card mode-observe">
+        <h2>
+          <i class="fas fa-satellite-dish"></i> Observe Mode
+          <span class="status-badge status-connected" id="ws-status">Connected</span>
+        </h2>
+        <div class="sensor-grid">
+          <div class="sensor-item">
+            <div class="sensor-label">Distance</div>
+            <div class="sensor-value" id="observe-distance">-</div>
+            <div class="sensor-unit">mm</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Current</div>
+            <div class="sensor-value" id="observe-current">-</div>
+            <div class="sensor-unit">mA</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Voltage</div>
+            <div class="sensor-value" id="observe-voltage">-</div>
+            <div class="sensor-unit">V</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Power</div>
+            <div class="sensor-value" id="observe-power">-</div>
+            <div class="sensor-unit">W</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Throughput</div>
+            <div class="sensor-value" id="observe-throughput">-</div>
+            <div class="sensor-unit">bps</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Delay</div>
+            <div class="sensor-value" id="observe-delay">-</div>
+            <div class="sensor-unit">ms</div>
+          </div>
+        </div>
+        <div class="last-update">
+          Last update: <span id="observe-last-update">-</span>
+        </div>
+      </div>
+
+      <!-- Non-Observe Mode -->
+      <div class="card mode-nonobserve">
+        <h2><i class="fas fa-sync-alt"></i> Non-Observe Mode</h2>
+        <div class="sensor-grid">
+          <div class="sensor-item">
+            <div class="sensor-label">Distance</div>
+            <div class="sensor-value" id="nonobserve-distance">-</div>
+            <div class="sensor-unit">mm</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Current</div>
+            <div class="sensor-value" id="nonobserve-current">-</div>
+            <div class="sensor-unit">mA</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Voltage</div>
+            <div class="sensor-value" id="nonobserve-voltage">-</div>
+            <div class="sensor-unit">V</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Power</div>
+            <div class="sensor-value" id="nonobserve-power">-</div>
+            <div class="sensor-unit">W</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Throughput</div>
+            <div class="sensor-value" id="nonobserve-throughput">-</div>
+            <div class="sensor-unit">bps</div>
+          </div>
+          <div class="sensor-item">
+            <div class="sensor-label">Delay</div>
+            <div class="sensor-value" id="nonobserve-delay">-</div>
+            <div class="sensor-unit">ms</div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-block" onclick="fetchNonObserve()">
+          <i class="fas fa-refresh"></i> Refresh Data
+        </button>
+        <div class="last-update">
+          Last update: <span id="nonobserve-last-update">-</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Charts Section -->
+    <div class="charts-section">
+      <div class="chart-container">
+        <h3><i class="fas fa-bolt"></i> Power Consumption (W)</h3>
+        <div class="chart-wrapper">
+          <canvas id="powerChart"></canvas>
+        </div>
+      </div>
+      
+      <div class="chart-container">
+        <h3><i class="fas fa-tachometer-alt"></i> Throughput (bps)</h3>
+        <div class="chart-wrapper">
+          <canvas id="throughputChart"></canvas>
+        </div>
+      </div>
+      
+      <div class="chart-container">
+        <h3><i class="fas fa-clock"></i> Network Delay (ms)</h3>
+        <div class="chart-wrapper">
+          <canvas id="delayChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log Section -->
+    <div class="log-section">
+      <h3><i class="fas fa-list-alt"></i> Data Log</h3>
+      <div style="overflow-x: auto;">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Mode</th>
+              <th>Distance (mm)</th>
+              <th>Current (mA)</th>
+              <th>Voltage (V)</th>
+              <th>Power (W)</th>
+              <th>Throughput (bps)</th>
+              <th>Delay (ms)</th>
+            </tr>
+          </thead>
+          <tbody id="logTableBody">
+            <!-- Log entries will be inserted here -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- <script>
+    // State management
+    let lastTimeObserve = null;
+    let lastTimeNonObserve = null;
+    let labels = [];
+    let powerDataObs = [], powerDataNonObs = [];
+    let throughputDataObs = [], throughputDataNonObs = [];
+    let delayDataObs = [], delayDataNonObs = [];
+
+    // Initialize Charts
+    const chartConfig = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+        }
+      },
+      scales: {
+        x: {
+          grid: {
+            color: 'rgba(0,0,0,0.1)'
+          },
+          ticks: {
+            maxTicksLimit: 8,
+            font: {
+              size: 11
+            }
+          }
+        },
+        y: {
+          grid: {
+            color: 'rgba(0,0,0,0.1)'
+          },
+          beginAtZero: true,
+          ticks: {
+            font: {
+              size: 11
+            }
+          }
+        }
+      },
+      elements: {
+        point: {
+          radius: 2,
+          hoverRadius: 4
+        }
+      }
+    };
+
+    // Initialize charts with proper container sizing
+    function initializeCharts() {
+      const powerChart = new Chart(document.getElementById('powerChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: powerDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: powerDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      const throughputChart = new Chart(document.getElementById('throughputChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: throughputDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: throughputDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      const delayChart = new Chart(document.getElementById('delayChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: delayDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: delayDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      return { powerChart, throughputChart, delayChart };
+    }
+
+    let charts = initializeCharts();
+
+    // Utility functions
+    function formatNumber(value, decimals = 2) {
+      if (value === null || value === undefined) return '-';
+      return parseFloat(value).toFixed(decimals);
+    }
+
+    function updateLastUpdate(mode) {
+      const now = new Date().toLocaleTimeString();
+      document.getElementById(`${mode}-last-update`).textContent = now;
+    }
+
+    function addLogEntry(mode, data) {
+      const tbody = document.getElementById('logTableBody');
+      const row = document.createElement('tr');
+      
+      const power = (data.voltage * (data.current / 1000)).toFixed(3);
+      const bytesReceived = JSON.stringify(data).length;
+      const now = Date.now();
+      const lastTime = mode === 'observe' ? lastTimeObserve : lastTimeNonObserve;
+      const throughput = ((bytesReceived * 8) / ((now - (lastTime || now)) / 1000 || 1)).toFixed(2);
+      
+      let delay = 0;
+      if (data.timestamp) {
+        const serverTime = new Date(data.timestamp).getTime();
+        if (!isNaN(serverTime)) {
+          delay = now - serverTime;
+        }
+      }
+
+      row.innerHTML = `
+        <td>${new Date().toLocaleTimeString()}</td>
+        <td><span class="mode-badge ${mode === 'observe' ? 'badge-observe' : 'badge-nonobserve'}">${mode === 'observe' ? 'Observe' : 'Non-Observe'}</span></td>
+        <td>${formatNumber(data.distance)}</td>
+        <td>${formatNumber(data.current)}</td>
+        <td>${formatNumber(data.voltage)}</td>
+        <td>${formatNumber(power, 3)}</td>
+        <td>${formatNumber(throughput)}</td>
+        <td>${formatNumber(delay)}</td>
+      `;
+
+      tbody.insertBefore(row, tbody.firstChild);
+      
+      // Limit log entries to 50
+      if (tbody.children.length > 50) {
+        tbody.removeChild(tbody.lastChild);
+      }
+    }
+
+    function updateCharts() {
+      charts.powerChart.update();
+      charts.throughputChart.update();
+      charts.delayChart.update();
+    }
+
+    // Observe Mode - WebSocket
+    function updateObserve(data) {
+      console.log('📩 Observe data received:', data);
+      
+      const now = Date.now();
+      const power = (data.voltage * (data.current / 1000)).toFixed(3);
+      const bytesReceived = JSON.stringify(data).length;
+      const throughput = ((bytesReceived * 8) / ((now - (lastTimeObserve || now)) / 1000 || 1)).toFixed(2);
+
+      let delay = 0;
+      if (data.timestamp) {
+        const serverTime = new Date(data.timestamp).getTime();
+        if (!isNaN(serverTime)) {
+          delay = now - serverTime;
+        }
+      }
+
+      // Update UI
+      document.getElementById("observe-distance").textContent = formatNumber(data.distance);
+      document.getElementById("observe-current").textContent = formatNumber(data.current);
+      document.getElementById("observe-voltage").textContent = formatNumber(data.voltage);
+      document.getElementById("observe-power").textContent = formatNumber(power, 3);
+      document.getElementById("observe-throughput").textContent = formatNumber(throughput);
+      document.getElementById("observe-delay").textContent = formatNumber(delay);
+
+      // Update charts
+      const timeLabel = new Date().toLocaleTimeString();
+      labels.push(timeLabel);
+      powerDataObs.push(parseFloat(power));
+      throughputDataObs.push(parseFloat(throughput));
+      delayDataObs.push(delay);
+
+      // Limit chart data
+      if (labels.length > 15) {
+        labels.shift();
+        powerDataObs.shift();
+        throughputDataObs.shift();
+        delayDataObs.shift();
+        powerDataNonObs.shift();
+        throughputDataNonObs.shift();
+        delayDataNonObs.shift();
+      }
+
+      updateCharts();
+      updateLastUpdate('observe');
+      addLogEntry('observe', data);
+      
+      lastTimeObserve = now;
+    }
+
+    // Non-Observe Mode - HTTP Polling
+    async function fetchNonObserve() {
+      try {
+        console.log('🔄 Fetching Non-Observe data...');
+        const startTime = Date.now();
+        
+        const response = await fetch('/api/nonobserve');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const data = await response.json();
+        console.log('📩 Non-Observe data received:', data);
+
+        const now = Date.now();
+        const power = (data.voltage * (data.current / 1000)).toFixed(3);
+        const bytesReceived = JSON.stringify(data).length;
+        const throughput = ((bytesReceived * 8) / ((now - (lastTimeNonObserve || now)) / 1000 || 1)).toFixed(2);
+
+        let delay = 0;
+        if (data.timestamp) {
+          const serverTime = new Date(data.timestamp).getTime();
+          if (!isNaN(serverTime)) {
+            delay = now - serverTime;
+          }
+        }
+
+        // Update UI
+        document.getElementById("nonobserve-distance").textContent = formatNumber(data.distance);
+        document.getElementById("nonobserve-current").textContent = formatNumber(data.current);
+        document.getElementById("nonobserve-voltage").textContent = formatNumber(data.voltage);
+        document.getElementById("nonobserve-power").textContent = formatNumber(power, 3);
+        document.getElementById("nonobserve-throughput").textContent = formatNumber(throughput);
+        document.getElementById("nonobserve-delay").textContent = formatNumber(delay);
+
+        // Update charts
+        const timeLabel = new Date().toLocaleTimeString();
+        if (!labels.includes(timeLabel)) {
+          labels.push(timeLabel);
+        }
+        powerDataNonObs.push(parseFloat(power));
+        throughputDataNonObs.push(parseFloat(throughput));
+        delayDataNonObs.push(delay);
+
+        updateCharts();
+        updateLastUpdate('nonobserve');
+        addLogEntry('nonobserve', data);
+        
+        lastTimeNonObserve = now;
+
+      } catch (error) {
+        console.error('❌ Failed to fetch Non-Observe data:', error);
+        alert('Failed to fetch data. Check console for details.');
+      }
+    }
+
+    // WebSocket connection for Observe mode
+    const socket = new WebSocket(`ws://${location.hostname}:3000`);
+
+    socket.onopen = () => {
+      console.log("✅ WebSocket connected");
+      document.getElementById("ws-status").textContent = "Connected";
+      document.getElementById("ws-status").className = "status-badge status-connected";
+    };
+
+    socket.onclose = () => {
+      console.log("⚠️ WebSocket disconnected");
+      document.getElementById("ws-status").textContent = "Disconnected";
+      document.getElementById("ws-status").className = "status-badge status-disconnected";
+    };
+
+    socket.onerror = (err) => {
+      console.error("❌ WebSocket error:", err);
+      document.getElementById("ws-status").textContent = "Error";
+      document.getElementById("ws-status").className = "status-badge status-disconnected";
+    };
+
+    socket.onmessage = (event) => {
+      console.log("📩 WebSocket message:", event.data);
+      try {
+        const data = JSON.parse(event.data);
+        if (data.mode === "observe") {
+          updateObserve(data);
+        }
+      } catch (err) {
+        console.error("Error parsing WebSocket message:", err);
+      }
+    };
+
+    // Auto-refresh Non-Observe every 5 seconds
+    setInterval(fetchNonObserve, 5000);
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', function() {
+      fetchNonObserve();
+      
+      // Handle window resize for better chart responsiveness
+      window.addEventListener('resize', function() {
+        charts.powerChart.resize();
+        charts.throughputChart.resize();
+        charts.delayChart.resize();
+      });
+    });
+  </script> -->
+
+
+  <script>
+    // State management
+    let lastTimeObserve = null;
+    let lastTimeNonObserve = null;
+    let labels = [];
+    let powerDataObs = [], powerDataNonObs = [];
+    let throughputDataObs = [], throughputDataNonObs = [];
+    let delayDataObs = [], delayDataNonObs = [];
+
+    // Initialize Charts
+    const chartConfig = {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+        }
+      },
+      scales: {
+        x: {
+          grid: {
+            color: 'rgba(0,0,0,0.1)'
+          },
+          ticks: {
+            maxTicksLimit: 8,
+            font: {
+              size: 11
+            }
+          }
+        },
+        y: {
+          grid: {
+            color: 'rgba(0,0,0,0.1)'
+          },
+          beginAtZero: true,
+          ticks: {
+            font: {
+              size: 11
+            }
+          }
+        }
+      },
+      elements: {
+        point: {
+          radius: 2,
+          hoverRadius: 4
+        }
+      }
+    };
+
+    // Initialize charts with proper container sizing
+    function initializeCharts() {
+      const powerChart = new Chart(document.getElementById('powerChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: powerDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: powerDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      const throughputChart = new Chart(document.getElementById('throughputChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: throughputDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: throughputDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      const delayChart = new Chart(document.getElementById('delayChart'), {
+        type: 'line',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'Observe',
+              data: delayDataObs,
+              borderColor: '#3498db',
+              backgroundColor: 'rgba(52, 152, 219, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            },
+            {
+              label: 'Non-Observe',
+              data: delayDataNonObs,
+              borderColor: '#f39c12',
+              backgroundColor: 'rgba(243, 156, 18, 0.1)',
+              tension: 0.4,
+              fill: true,
+              borderWidth: 2
+            }
+          ]
+        },
+        options: chartConfig
+      });
+
+      return { powerChart, throughputChart, delayChart };
+    }
+
+    let charts = initializeCharts();
+
+    // Utility functions
+    function formatNumber(value, decimals = 2) {
+      if (value === null || value === undefined || value === 0) return '-';
+      return parseFloat(value).toFixed(decimals);
+    }
+
+    function updateLastUpdate(mode) {
+      const now = new Date().toLocaleTimeString();
+      document.getElementById(`${mode}-last-update`).textContent = now;
+    }
+
+    function resetDisplay(mode) {
+      const elements = [
+        `${mode}-distance`, `${mode}-current`, `${mode}-voltage`,
+        `${mode}-power`, `${mode}-throughput`, `${mode}-delay`
+      ];
+      
+      elements.forEach(id => {
+        document.getElementById(id).textContent = '-';
+      });
+    }
+
+    function addLogEntry(mode, data, power, throughput, delay) {
+      const tbody = document.getElementById('logTableBody');
+      const row = document.createElement('tr');
+
+      row.innerHTML = `
+        <td>${new Date().toLocaleTimeString()}</td>
+        <td><span class="mode-badge ${mode === 'observe' ? 'badge-observe' : 'badge-nonobserve'}">${mode === 'observe' ? 'Observe' : 'Non-Observe'}</span></td>
+        <td>${formatNumber(data.distance)}</td>
+        <td>${formatNumber(data.current)}</td>
+        <td>${formatNumber(data.voltage)}</td>
+        <td>${formatNumber(power, 3)}</td>
+        <td>${formatNumber(throughput)}</td>
+        <td>${formatNumber(delay)}</td>
+      `;
+
+      tbody.insertBefore(row, tbody.firstChild);
+      
+      // Limit log entries to 50
+      if (tbody.children.length > 50) {
+        tbody.removeChild(tbody.lastChild);
+      }
+    }
+
+    function updateCharts() {
+      charts.powerChart.update();
+      charts.throughputChart.update();
+      charts.delayChart.update();
+    }
+
+    // Observe Mode - WebSocket
+    function updateObserve(data) {
+      console.log('📩 Observe data received:', data);
+      
+      // Cek jika data valid (tidak null)
+      if (!data || data.distance === null || data.current === null || data.voltage === null) {
+        resetDisplay('observe');
+        return;
+      }
+      
+      const now = Date.now();
+      const power = (data.voltage * (data.current / 1000)).toFixed(3);
+      const bytesReceived = JSON.stringify(data).length;
+      const throughput = ((bytesReceived * 8) / ((now - (lastTimeObserve || now)) / 1000 || 1)).toFixed(2);
+
+      let delay = 0;
+      if (data.timestamp) {
+        const serverTime = new Date(data.timestamp).getTime();
+        if (!isNaN(serverTime)) {
+          delay = now - serverTime;
+        }
+      }
+
+      // Update UI
+      document.getElementById("observe-distance").textContent = formatNumber(data.distance);
+      document.getElementById("observe-current").textContent = formatNumber(data.current);
+      document.getElementById("observe-voltage").textContent = formatNumber(data.voltage);
+      document.getElementById("observe-power").textContent = formatNumber(power, 3);
+      document.getElementById("observe-throughput").textContent = formatNumber(throughput);
+      document.getElementById("observe-delay").textContent = formatNumber(delay);
+
+      // Update charts
+      const timeLabel = new Date().toLocaleTimeString();
+      labels.push(timeLabel);
+      powerDataObs.push(parseFloat(power));
+      throughputDataObs.push(parseFloat(throughput));
+      delayDataObs.push(delay);
+
+      // Limit chart data
+      if (labels.length > 15) {
+        labels.shift();
+        powerDataObs.shift();
+        throughputDataObs.shift();
+        delayDataObs.shift();
+        powerDataNonObs.shift();
+        throughputDataNonObs.shift();
+        delayDataNonObs.shift();
+      }
+
+      updateCharts();
+      updateLastUpdate('observe');
+      addLogEntry('observe', data, power, throughput, delay);
+      
+      lastTimeObserve = now;
+    }
+
+    // Non-Observe Mode - HTTP Polling
+    async function fetchNonObserve() {
+      try {
+        console.log('🔄 Fetching Non-Observe data...');
+        
+        const response = await fetch('/api/nonobserve');
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        
+        const data = await response.json();
+        console.log('📩 Non-Observe data received:', data);
+
+        // Cek jika data valid (tidak null)
+        if (!data || data.distance === null || data.current === null || data.voltage === null) {
+          resetDisplay('nonobserve');
+          return;
+        }
+
+        const now = Date.now();
+        const power = (data.voltage * (data.current / 1000)).toFixed(3);
+        const bytesReceived = JSON.stringify(data).length;
+        const throughput = ((bytesReceived * 8) / ((now - (lastTimeNonObserve || now)) / 1000 || 1)).toFixed(2);
+
+        let delay = 0;
+        if (data.timestamp) {
+          const serverTime = new Date(data.timestamp).getTime();
+          if (!isNaN(serverTime)) {
+            delay = now - serverTime;
+          }
+        }
+
+        // Update UI
+        document.getElementById("nonobserve-distance").textContent = formatNumber(data.distance);
+        document.getElementById("nonobserve-current").textContent = formatNumber(data.current);
+        document.getElementById("nonobserve-voltage").textContent = formatNumber(data.voltage);
+        document.getElementById("nonobserve-power").textContent = formatNumber(power, 3);
+        document.getElementById("nonobserve-throughput").textContent = formatNumber(throughput);
+        document.getElementById("nonobserve-delay").textContent = formatNumber(delay);
+
+        // Update charts
+        const timeLabel = new Date().toLocaleTimeString();
+        if (!labels.includes(timeLabel)) {
+          labels.push(timeLabel);
+        }
+        powerDataNonObs.push(parseFloat(power));
+        throughputDataNonObs.push(parseFloat(throughput));
+        delayDataNonObs.push(delay);
+
+        updateCharts();
+        updateLastUpdate('nonobserve');
+        addLogEntry('nonobserve', data, power, throughput, delay);
+        
+        lastTimeNonObserve = now;
+
+      } catch (error) {
+        console.error('❌ Failed to fetch Non-Observe data:', error);
+        // Reset display jika error
+        resetDisplay('nonobserve');
+      }
+    }
+
+    // WebSocket connection for Observe mode
+    const socket = new WebSocket(`ws://${location.hostname}:3000`);
+
+    socket.onopen = () => {
+      console.log("✅ WebSocket connected");
+      document.getElementById("ws-status").textContent = "Connected";
+      document.getElementById("ws-status").className = "status-badge status-connected";
+    };
+
+    socket.onclose = () => {
+      console.log("⚠️ WebSocket disconnected");
+      document.getElementById("ws-status").textContent = "Disconnected";
+      document.getElementById("ws-status").className = "status-badge status-disconnected";
+      // Reset observe data ketika WebSocket disconnect
+      resetDisplay('observe');
+    };
+
+    socket.onerror = (err) => {
+      console.error("❌ WebSocket error:", err);
+      document.getElementById("ws-status").textContent = "Error";
+      document.getElementById("ws-status").className = "status-badge status-disconnected";
+      resetDisplay('observe');
+    };
+
+    socket.onmessage = (event) => {
+      console.log("📩 WebSocket message:", event.data);
+      try {
+        const data = JSON.parse(event.data);
+        if (data.mode === "observe") {
+          updateObserve(data);
+        }
+      } catch (err) {
+        console.error("Error parsing WebSocket message:", err);
+      }
+    };
+
+    // Auto-refresh Non-Observe every 5 seconds
+    setInterval(fetchNonObserve, 5000);
+
+    // Initial load
+    document.addEventListener('DOMContentLoaded', function() {
+      fetchNonObserve();
+      
+      // Handle window resize for better chart responsiveness
+      window.addEventListener('resize', function() {
+        charts.powerChart.resize();
+        charts.throughputChart.resize();
+        charts.delayChart.resize();
+      });
+    });
+  </script>
+
+</body>
+</html>

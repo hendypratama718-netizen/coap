@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Dashboard Sensor CoAP</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      padding: 20px;
+      background: #f3f3f3;
+    }
+    h1 { color: #2c3e50; text-align: center; }
+    .sensor-box {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 0 10px rgba(0,0,0,0.1);
+      margin-top: 20px;
+    }
+    .label { font-weight: bold; }
+    button {
+      padding: 8px 15px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    button:hover { background-color: #2980b9; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background-color: #3498db;
+      color: white;
+    }
+  </style>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>Monitoring Data Sensor (CoAP)</h1>
+
+  <!-- Observe Mode -->
+  <div class="sensor-box">
+    <h2>Mode Observe</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Jarak (mm)</th>
+          <th>Arus (mA)</th>
+          <th>Tegangan (V)</th>
+          <th>Daya (W)</th>
+          <th>Throughput (bps)</th>
+          <th>Delay (ms)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="observe-distance">-</td>
+          <td id="observe-current">-</td>
+          <td id="observe-voltage">-</td>
+          <td id="observe-power">-</td>
+          <td id="observe-throughput">-</td>
+          <td id="observe-delay">-</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Non-Observe Mode -->
+  <div class="sensor-box">
+    <h2>Mode Non-Observe</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Jarak (mm)</th>
+          <th>Arus (mA)</th>
+          <th>Tegangan (V)</th>
+          <th>Daya (W)</th>
+          <th>Throughput (bps)</th>
+          <th>Delay (ms)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td id="nonobserve-distance">-</td>
+          <td id="nonobserve-current">-</td>
+          <td id="nonobserve-voltage">-</td>
+          <td id="nonobserve-power">-</td>
+          <td id="nonobserve-throughput">-</td>
+          <td id="nonobserve-delay">-</td>
+        </tr>
+      </tbody>
+    </table>
+    <button onclick="fetchNonObserve()">Ambil Data</button>
+  </div>
+
+  <!-- Grafik -->
+  <div class="sensor-box">
+    <h2>Grafik Perbandingan</h2>
+    <canvas id="powerChart" height="100"></canvas>
+    <canvas id="throughputChart" height="100"></canvas>
+    <canvas id="delayChart" height="100"></canvas>
+  </div>
+
+  <!-- Log Data -->
+  <div class="sensor-box">
+    <h2>Log Data Masuk</h2>
+    <table id="logTable">
+      <thead>
+        <tr>
+          <th>Waktu</th>
+          <th>Mode</th>
+          <th>Jarak (mm)</th>
+          <th>Arus (mA)</th>
+          <th>Tegangan (V)</th>
+          <th>Daya (W)</th>
+          <th>Throughput (bps)</th>
+          <th>Delay (ms)</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+
+<script>
+  let lastTimeObserve = null, lastTimeNonObserve = null;
+  const powerData = { observe: [], nonobserve: [] };
+  const throughputData = { observe: [], nonobserve: [] };
+  const delayData = { observe: [], nonobserve: [] };
+
+  // Chart.js setup
+  const powerChart = new Chart(document.getElementById('powerChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Observe Power (W)', data: powerData.observe, borderColor: 'blue', fill: false },
+      { label: 'Non-Observe Power (W)', data: powerData.nonobserve, borderColor: 'red', fill: false }
+    ]}
+  });
+
+  const throughputChart = new Chart(document.getElementById('throughputChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Observe Throughput (bps)', data: throughputData.observe, borderColor: 'blue', fill: false },
+      { label: 'Non-Observe Throughput (bps)', data: throughputData.nonobserve, borderColor: 'red', fill: false }
+    ]}
+  });
+
+  const delayChart = new Chart(document.getElementById('delayChart'), {
+    type: 'line',
+    data: { labels: [], datasets: [
+      { label: 'Observe Delay (ms)', data: delayData.observe, borderColor: 'blue', fill: false },
+      { label: 'Non-Observe Delay (ms)', data: delayData.nonobserve, borderColor: 'red', fill: false }
+    ]}
+  });
+
+  // Update chart function
+  function updateCharts(mode, timeLabel, power, throughput, delay) {
+    if (!powerChart.data.labels.includes(timeLabel)) {
+      powerChart.data.labels.push(timeLabel);
+      throughputChart.data.labels.push(timeLabel);
+      delayChart.data.labels.push(timeLabel);
+    }
+    powerData[mode].push(power);
+    throughputData[mode].push(throughput);
+    delayData[mode].push(delay);
+    powerChart.update();
+    throughputChart.update();
+    delayChart.update();
+  }
+
+  // Fungsi untuk tambah ke log
+  function appendLogRow(mode, distance, current, voltage, power, throughput, delay) {
+    const tbody = document.getElementById("logTable").querySelector("tbody");
+    const row = document.createElement("tr");
+
+    row.innerHTML = `
+      <td>${new Date().toLocaleTimeString()}</td>
+      <td>${mode}</td>
+      <td>${distance}</td>
+      <td>${current}</td>
+      <td>${voltage}</td>
+      <td>${power}</td>
+      <td>${throughput}</td>
+      <td>${delay}</td>
+    `;
+
+    tbody.prepend(row);
+  }
+
+  // WebSocket Observe
+  const ws = new WebSocket(`ws://${location.host}`);
+  ws.onmessage = (event) => {
+    const data = JSON.parse(event.data);
+    if (data.mode === "observe") {
+      const now = Date.now();
+      const power = (data.voltage * (data.current / 1000)).toFixed(3);
+      const bytesReceived = JSON.stringify(data).length;
+      const throughput = ((bytesReceived * 8) / ((now - (lastTimeObserve || now)) / 1000 || 1)).toFixed(2);
+      const delay = now - data.timestamp;
+
+      document.getElementById("observe-distance").textContent = data.distance;
+      document.getElementById("observe-current").textContent = data.current;
+      document.getElementById("observe-voltage").textContent = data.voltage;
+      document.getElementById("observe-power").textContent = power;
+      document.getElementById("observe-throughput").textContent = throughput;
+      document.getElementById("observe-delay").textContent = delay;
+
+      updateCharts('observe', new Date().toLocaleTimeString(), parseFloat(power), parseFloat(throughput), delay);
+
+      // simpan ke log
+      appendLogRow("Observe", data.distance, data.current, data.voltage, power, throughput, delay);
+
+      lastTimeObserve = now;
+    }
+  };
+
+  // Non-Observe Fetch
+  async function fetchNonObserve() {
+    const start = Date.now();
+    const res = await fetch('/api/nonobserve');
+    const data = await res.json();
+    const now = Date.now();
+
+    const power = (data.voltage * (data.current / 1000)).toFixed(3);
+    const bytesReceived = JSON.stringify(data).length;
+    const throughput = ((bytesReceived * 8) / ((now - (lastTimeNonObserve || now)) / 1000 || 1)).toFixed(2);
+    const delay = now - data.timestamp;
+
+    document.getElementById("nonobserve-distance").textContent = data.distance;
+    document.getElementById("nonobserve-current").textContent = data.current;
+    document.getElementById("nonobserve-voltage").textContent = data.voltage;
+    document.getElementById("nonobserve-power").textContent = power;
+    document.getElementById("nonobserve-throughput").textContent = throughput;
+    document.getElementById("nonobserve-delay").textContent = delay;
+
+    updateCharts('nonobserve', new Date().toLocaleTimeString(), parseFloat(power), parseFloat(throughput), delay);
+
+    // simpan ke log
+    appendLogRow("Non-Observe", data.distance, data.current, data.voltage, power, throughput, delay);
+
+    lastTimeNonObserve = now;
+  }
+</script>
+</body>
+</html>
