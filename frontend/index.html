@@ -455,13 +455,14 @@
 </head>
 <body>
   <div class="container">
-    <!-- Header -->
+
+    <!-- HEADER -->
     <div class="header">
       <h1><i class="fas fa-microchip"></i> CoAP Sensor Dashboard</h1>
       <div class="subtitle">Dual ESP Monitoring - Observe vs Non-Observe Mode</div>
     </div>
 
-    <!-- Statistics Overview -->
+    <!-- STATISTICS -->
     <div class="stats-overview">
       <div class="stat-card">
         <div class="stat-label">Total Data Points</div>
@@ -476,7 +477,7 @@
       <div class="stat-card">
         <div class="stat-label">Non-Observe Updates</div>
         <div class="stat-value" id="nonobserve-count">0</div>
-        <div class="stat-label">Polling-based</div>
+        <div class="stat-label">Periodic updates</div>
       </div>
       <div class="stat-card">
         <div class="stat-label">Active Time</div>
@@ -485,19 +486,20 @@
       </div>
     </div>
 
-    <!-- Main Dashboard -->
+    <!-- MAIN DASHBOARD -->
     <div class="dashboard">
-      <!-- Observe Mode -->
+      <!-- ESP 1 - OBSERVE CARD -->
       <div class="card mode-observe" id="observe-card">
         <div class="offline-overlay" id="observe-offline-overlay" style="display: none;">
-          ⚡ ESP OFFLINE
+          âš  ESP OFFLINE
         </div>
         <h2>
           <i class="fas fa-satellite-dish"></i> ESP 1 - Observe Mode
           <span class="status-badge status-connected" id="observe-status">Connected</span>
         </h2>
+
         <div class="card-description">
-       Data dikirim hanya ketika ada perubahan sensor. 
+          Data dikirim hanya ketika ada perubahan sensor.
         </div>
 
         <div class="connection-info">
@@ -506,7 +508,7 @@
             <span>ESP Status: <strong id="observe-esp-status">Online</strong></span>
           </div>
         </div>
-        
+
         <div class="sensor-grid">
           <div class="sensor-item highlight">
             <div class="sensor-label">Distance</div>
@@ -529,33 +531,34 @@
             <div class="sensor-unit">ms</div>
           </div>
         </div>
+
         <div class="last-update">
-          🔄 Last update: <span id="observe-last-update">-</span> | 
-          📊 Data count: <span id="observe-data-count">0</span>
+          ðŸ“Š Last update: <span id="observe-last-update">-</span> |
+          ðŸ“ˆ Data count: <span id="observe-data-count">0</span>
         </div>
       </div>
 
-      <!-- Non-Observe Mode -->
+      <!-- ESP 2 - NON OBSERVE CARD -->
       <div class="card mode-nonobserve" id="nonobserve-card">
         <div class="offline-overlay" id="nonobserve-offline-overlay" style="display: none;">
-          ⚡ ESP OFFLINE
+          âš  ESP OFFLINE
         </div>
         <h2>
           <i class="fas fa-sync-alt"></i> ESP 2 - Non-Observe Mode
-          <span class="status-badge status-polling" id="nonobserve-status">Polling</span>
+          <span class="status-badge status-connected" id="nonobserve-status">Connected</span>
         </h2>
+
         <div class="card-description">
-Data dikirim secara periodik setiap 5 detik dan melakukan polling GET setiap 8 detik.
+          Data dikirim secara periodik setiap 5 detik.
         </div>
 
         <div class="connection-info">
           <div class="connection-status">
-            <span class="status-dot polling" id="nonobserve-status-dot"></span>
+            <span class="status-dot connected" id="nonobserve-status-dot"></span>
             <span>ESP Status: <strong id="nonobserve-esp-status">Online</strong></span>
           </div>
-
         </div>
-        
+
         <div class="sensor-grid">
           <div class="sensor-item highlight">
             <div class="sensor-label">Distance</div>
@@ -579,57 +582,45 @@ Data dikirim secara periodik setiap 5 detik dan melakukan polling GET setiap 8 d
           </div>
         </div>
 
-        <div class="button-group">
-          <button class="btn btn-warning btn-block" onclick="fetchNonObserve()" id="manual-refresh-btn">
-            <i class="fas fa-refresh"></i> Manual Refresh
-          </button>
-          <button class="btn btn-primary btn-block" onclick="toggleAutoPolling()" id="auto-polling-btn">
-            <i class="fas fa-power-off"></i> <span id="polling-toggle">Auto: ON</span>
-          </button>
-        </div>
-
         <div class="last-update">
-          🔄 Last update: <span id="nonobserve-last-update">-</span> | 
-          📊 Data count: <span id="nonobserve-data-count">0</span>
+          ðŸ“Š Last update: <span id="nonobserve-last-update">-</span> |
+          ðŸ“ˆ Data count: <span id="nonobserve-data-count">0</span>
         </div>
       </div>
     </div>
 
-    <!-- Charts Section -->
+    <!-- CHARTS SECTION -->
     <div class="charts-section">
       <div class="charts-grid">
+
         <div class="chart-container">
           <h3><i class="fas fa-bolt"></i> Power Consumption (W)</h3>
           <div class="chart-wrapper">
             <canvas id="powerChart"></canvas>
           </div>
         </div>
-        
+
         <div class="chart-container">
           <h3><i class="fas fa-tachometer-alt"></i> Throughput (bps)</h3>
           <div class="chart-wrapper">
             <canvas id="throughputChart"></canvas>
           </div>
         </div>
-        
+
         <div class="chart-container chart-full">
           <h3><i class="fas fa-clock"></i> Network Delay Comparison (ms)</h3>
           <div class="chart-wrapper">
             <canvas id="delayChart"></canvas>
           </div>
         </div>
+
       </div>
     </div>
 
-    <!-- Log Section -->
+    <!-- LOG TABLE -->
     <div class="log-section">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-        <h3 style="margin: 0;"><i class="fas fa-list-alt"></i> Real-time Data Log</h3>
-        <button class="btn" onclick="clearLog()" style="background: var(--gray); color: white;">
-          <i class="fas fa-trash"></i> Clear Log
-        </button>
-      </div>
-      <div style="overflow-x: auto;">
+      <h3><i class="fas fa-list-alt"></i> Real-time Data Log</h3>
+      <div style="overflow-x:auto;">
         <table class="log-table">
           <thead>
             <tr>
@@ -641,527 +632,13 @@ Data dikirim secara periodik setiap 5 detik dan melakukan polling GET setiap 8 d
               <th>Delay</th>
             </tr>
           </thead>
-          <tbody id="logTableBody">
-            <!-- Log entries will be inserted here -->
-          </tbody>
+          <tbody id="logTableBody"></tbody>
         </table>
       </div>
     </div>
+
   </div>
 
-  <script>
-    // State management
-    let lastTimeObserve = null;
-    let lastTimeNonObserve = null;
-    let labels = [];
-    let powerDataObs = [], powerDataNonObs = [];
-    let throughputDataObs = [], throughputDataNonObs = [];
-    let delayDataObs = [], delayDataNonObs = [];
-    let observeDataCount = 0;
-    let nonObserveDataCount = 0;
-    let startTime = Date.now();
-    let autoPollingEnabled = true;
-    let pollingInterval;
-    let espObserveOnline = false;
-    let espNonObserveOnline = false;
-
-    // Initialize Charts
-    const chartConfig = {
-      responsive: true,
-      maintainAspectRatio: false,
-      plugins: {
-        legend: {
-          position: 'top',
-        },
-        tooltip: {
-          mode: 'index',
-          intersect: false
-        }
-      },
-      scales: {
-        x: {
-          grid: {
-            color: 'rgba(0,0,0,0.1)'
-          },
-          ticks: {
-            maxTicksLimit: 8,
-            font: {
-              size: 11
-            }
-          }
-        },
-        y: {
-          grid: {
-            color: 'rgba(0,0,0,0.1)'
-          },
-          beginAtZero: true,
-          ticks: {
-            font: {
-              size: 11
-            }
-          }
-        }
-      },
-      elements: {
-        point: {
-          radius: 2,
-          hoverRadius: 4
-        }
-      },
-      interaction: {
-        intersect: false,
-        mode: 'nearest'
-      }
-    };
-
-    // Initialize charts
-    let powerChart, throughputChart, delayChart;
-
-    function initializeCharts() {
-      powerChart = new Chart(document.getElementById('powerChart'), {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'ESP 1 - Observe',
-              data: powerDataObs,
-              borderColor: '#3498db',
-              backgroundColor: 'rgba(52, 152, 219, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            },
-            {
-              label: 'ESP 2 - Non-Observe',
-              data: powerDataNonObs,
-              borderColor: '#f39c12',
-              backgroundColor: 'rgba(243, 156, 18, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            }
-          ]
-        },
-        options: chartConfig
-      });
-
-      throughputChart = new Chart(document.getElementById('throughputChart'), {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'ESP 1 - Observe',
-              data: throughputDataObs,
-              borderColor: '#3498db',
-              backgroundColor: 'rgba(52, 152, 219, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            },
-            {
-              label: 'ESP 2 - Non-Observe',
-              data: throughputDataNonObs,
-              borderColor: '#f39c12',
-              backgroundColor: 'rgba(243, 156, 18, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            }
-          ]
-        },
-        options: chartConfig
-      });
-
-      delayChart = new Chart(document.getElementById('delayChart'), {
-        type: 'line',
-        data: {
-          labels: labels,
-          datasets: [
-            {
-              label: 'ESP 1 - Observe',
-              data: delayDataObs,
-              borderColor: '#3498db',
-              backgroundColor: 'rgba(52, 152, 219, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            },
-            {
-              label: 'ESP 2 - Non-Observe',
-              data: delayDataNonObs,
-              borderColor: '#f39c12',
-              backgroundColor: 'rgba(243, 156, 18, 0.1)',
-              tension: 0.4,
-              fill: true,
-              borderWidth: 2
-            }
-          ]
-        },
-        options: {
-          ...chartConfig,
-          scales: {
-            ...chartConfig.scales,
-            y: {
-              ...chartConfig.scales.y,
-              title: {
-                display: true,
-                text: 'Delay (ms)'
-              }
-            }
-          }
-        }
-      });
-    }
-
-    // Utility functions
-    function formatNumber(value, decimals = 2) {
-      if (value === null || value === undefined || isNaN(value)) return '-';
-      return parseFloat(value).toFixed(decimals);
-    }
-
-    function updateLastUpdate(mode) {
-      const now = new Date().toLocaleTimeString();
-      document.getElementById(`${mode}-last-update`).textContent = now;
-    }
-
-    function updateDataCounts() {
-      document.getElementById('observe-count').textContent = observeDataCount;
-      document.getElementById('nonobserve-count').textContent = nonObserveDataCount;
-      document.getElementById('total-data').textContent = observeDataCount + nonObserveDataCount;
-      
-      const activeMinutes = Math.floor((Date.now() - startTime) / 60000);
-      document.getElementById('active-time').textContent = `${activeMinutes}m`;
-    }
-
-    function resetDisplay(mode) {
-      const elements = [
-        `${mode}-distance`, `${mode}-power`,
-        `${mode}-throughput`, `${mode}-delay`
-      ];
-      
-      elements.forEach(id => {
-        document.getElementById(id).textContent = '-';
-      });
-    }
-
-    function updateESPStatus(mode, status) {
-      const card = document.getElementById(`${mode}-card`);
-      const statusElement = document.getElementById(`${mode}-status`);
-      const statusDot = document.getElementById(`${mode}-status-dot`);
-      const espStatusElement = document.getElementById(`${mode}-esp-status`);
-      const offlineOverlay = document.getElementById(`${mode}-offline-overlay`);
-      
-      if (status === 'online') {
-        card.classList.remove('offline');
-        statusElement.textContent = mode === 'observe' ? 'Connected' : 'Polling';
-        statusElement.className = `status-badge ${mode === 'observe' ? 'status-connected' : 'status-polling'}`;
-        statusDot.className = `status-dot ${mode === 'observe' ? 'connected' : 'polling'}`;
-        espStatusElement.textContent = 'Online';
-        offlineOverlay.style.display = 'none';
-        
-        if (mode === 'nonobserve') {
-          document.getElementById('manual-refresh-btn').disabled = false;
-          document.getElementById('auto-polling-btn').disabled = false;
-        }
-      } else {
-        card.classList.add('offline');
-        statusElement.textContent = 'Offline';
-        statusElement.className = 'status-badge status-offline';
-        statusDot.className = 'status-dot offline';
-        espStatusElement.textContent = 'Offline';
-        offlineOverlay.style.display = 'flex';
-        
-        resetDisplay(mode);
-        
-        if (mode === 'nonobserve') {
-          document.getElementById('manual-refresh-btn').disabled = true;
-          document.getElementById('auto-polling-btn').disabled = true;
-        }
-      }
-    }
-
-    function addLogEntry(mode, data, throughput, delay) {
-      const tbody = document.getElementById('logTableBody');
-      const row = document.createElement('tr');
-
-      row.innerHTML = `
-        <td>${new Date().toLocaleTimeString()}</td>
-        <td><span class="mode-badge ${mode === 'observe' ? 'badge-observe' : 'badge-nonobserve'}">${mode === 'observe' ? 'ESP 1 - Observe' : 'ESP 2 - Non-Observe'}</span></td>
-        <td>${formatNumber(data.distance)}</td>
-        <td>${formatNumber(data.power, 3)}</td>
-        <td>${formatNumber(throughput)}</td>
-        <td>${formatNumber(delay)}</td>
-      `;
-
-      tbody.insertBefore(row, tbody.firstChild);
-      
-      if (tbody.children.length > 30) {
-        tbody.removeChild(tbody.lastChild);
-      }
-    }
-
-    function updateCharts() {
-      if (powerChart) powerChart.update('none');
-      if (throughputChart) throughputChart.update('none');
-      if (delayChart) delayChart.update('none');
-    }
-
-    function toggleAutoPolling() {
-      if (!espNonObserveOnline) return;
-      
-      autoPollingEnabled = !autoPollingEnabled;
-      const toggleBtn = document.getElementById('polling-toggle');
-      
-      if (autoPollingEnabled) {
-        toggleBtn.textContent = 'Auto: ON';
-        startAutoPolling();
-      } else {
-        toggleBtn.textContent = 'Auto: OFF';
-        clearInterval(pollingInterval);
-      }
-    }
-
-    function startAutoPolling() {
-      if (pollingInterval) {
-        clearInterval(pollingInterval);
-      }
-      pollingInterval = setInterval(fetchNonObserve, 5000);
-    }
-
-    function clearLog() {
-      const tbody = document.getElementById('logTableBody');
-      tbody.innerHTML = '';
-    }
-
-    // Observe Mode - WebSocket
-    function updateObserve(data) {
-      console.log('📩 Observe data received from ESP 1:', data);
-      
-      if (data.espStatus) {
-        espObserveOnline = data.espStatus === 'online';
-        updateESPStatus('observe', data.espStatus);
-      }
-      
-      if (!data || data.distance === null || !espObserveOnline) {
-        resetDisplay('observe');
-        return;
-      }
-      
-      const now = Date.now();
-      const bytesReceived = JSON.stringify(data).length;
-      const throughput = ((bytesReceived * 8) / ((now - (lastTimeObserve || now)) / 1000 || 1)).toFixed(2);
-
-      let delay = 0;
-      if (data.timestamp) {
-        const serverTime = new Date(data.timestamp).getTime();
-        if (!isNaN(serverTime)) {
-          delay = now - serverTime;
-        }
-      }
-
-      // Update UI
-      document.getElementById("observe-distance").textContent = formatNumber(data.distance);
-      document.getElementById("observe-power").textContent = formatNumber(data.power, 3);
-      document.getElementById("observe-throughput").textContent = formatNumber(throughput);
-      document.getElementById("observe-delay").textContent = formatNumber(delay);
-
-      // Update charts
-      const timeLabel = new Date().toLocaleTimeString();
-      if (labels.length === 0 || !labels.includes(timeLabel)) {
-        labels.push(timeLabel);
-      }
-      powerDataObs.push(parseFloat(data.power || 0));
-      throughputDataObs.push(parseFloat(throughput));
-      delayDataObs.push(delay);
-
-      // Limit chart data
-      if (labels.length > 20) {
-        labels.shift();
-        powerDataObs.shift();
-        throughputDataObs.shift();
-        delayDataObs.shift();
-        powerDataNonObs.shift();
-        throughputDataNonObs.shift();
-        delayDataNonObs.shift();
-      }
-
-      observeDataCount++;
-      document.getElementById("observe-data-count").textContent = observeDataCount;
-      updateCharts();
-      updateLastUpdate('observe');
-      addLogEntry('observe', data, throughput, delay);
-      updateDataCounts();
-      
-      lastTimeObserve = now;
-    }
-
-    // Non-Observe Mode - WebSocket
-    function updateNonObserveFromWebSocket(data) {
-      console.log('📩 Non-Observe data received from WebSocket:', data);
-      
-      if (data.espStatus) {
-        espNonObserveOnline = data.espStatus === 'online';
-        updateESPStatus('nonobserve', data.espStatus);
-      }
-      
-      if (!data || data.distance === null || !espNonObserveOnline) {
-        resetDisplay('nonobserve');
-        return;
-      }
-      
-      const now = Date.now();
-      const bytesReceived = JSON.stringify(data).length;
-      const throughput = ((bytesReceived * 8) / ((now - (lastTimeNonObserve || now)) / 1000 || 1)).toFixed(2);
-
-      let delay = 0;
-      if (data.timestamp) {
-        const serverTime = new Date(data.timestamp).getTime();
-        if (!isNaN(serverTime)) {
-          delay = now - serverTime;
-        }
-      }
-
-      // Update UI
-      document.getElementById("nonobserve-distance").textContent = formatNumber(data.distance);
-      document.getElementById("nonobserve-power").textContent = formatNumber(data.power, 3);
-      document.getElementById("nonobserve-throughput").textContent = formatNumber(throughput);
-      document.getElementById("nonobserve-delay").textContent = formatNumber(delay);
-
-      // Update charts
-      const timeLabel = new Date().toLocaleTimeString();
-      if (!labels.includes(timeLabel)) {
-        labels.push(timeLabel);
-      }
-      powerDataNonObs.push(parseFloat(data.power || 0));
-      throughputDataNonObs.push(parseFloat(throughput));
-      delayDataNonObs.push(delay);
-
-      nonObserveDataCount++;
-      document.getElementById("nonobserve-data-count").textContent = nonObserveDataCount;
-      updateCharts();
-      updateLastUpdate('nonobserve');
-      addLogEntry('nonobserve', data, throughput, delay);
-      updateDataCounts();
-      
-      lastTimeNonObserve = now;
-    }
-
-    // Non-Observe Mode - HTTP Polling
-    async function fetchNonObserve() {
-      try {
-        console.log('🔄 Fetching data from ESP 2 (Non-Observe)...');
-        
-        const response = await fetch('/api/nonobserve');
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        
-        const data = await response.json();
-        console.log('📩 Non-Observe data received from ESP 2:', data);
-
-        if (data.espStatus) {
-          espNonObserveOnline = data.espStatus === 'online';
-          updateESPStatus('nonobserve', data.espStatus);
-        }
-
-        if (!data || data.distance === null || !espNonObserveOnline) {
-          resetDisplay('nonobserve');
-          return;
-        }
-
-        const now = Date.now();
-        const bytesReceived = JSON.stringify(data).length;
-        const throughput = ((bytesReceived * 8) / ((now - (lastTimeNonObserve || now)) / 1000 || 1)).toFixed(2);
-
-        let delay = 0;
-        if (data.timestamp) {
-          const serverTime = new Date(data.timestamp).getTime();
-          if (!isNaN(serverTime)) {
-            delay = now - serverTime;
-          }
-        }
-
-        // Update UI
-        document.getElementById("nonobserve-distance").textContent = formatNumber(data.distance);
-        document.getElementById("nonobserve-power").textContent = formatNumber(data.power, 3);
-        document.getElementById("nonobserve-throughput").textContent = formatNumber(throughput);
-        document.getElementById("nonobserve-delay").textContent = formatNumber(delay);
-
-        // Update charts
-        const timeLabel = new Date().toLocaleTimeString();
-        if (!labels.includes(timeLabel)) {
-          labels.push(timeLabel);
-        }
-        powerDataNonObs.push(parseFloat(data.power || 0));
-        throughputDataNonObs.push(parseFloat(throughput));
-        delayDataNonObs.push(delay);
-
-        nonObserveDataCount++;
-        document.getElementById("nonobserve-data-count").textContent = nonObserveDataCount;
-        updateCharts();
-        updateLastUpdate('nonobserve');
-        addLogEntry('nonobserve', data, throughput, delay);
-        updateDataCounts();
-        
-        lastTimeNonObserve = now;
-
-      } catch (error) {
-        console.error('❌ Failed to fetch data from ESP 2:', error);
-        resetDisplay('nonobserve');
-        updateESPStatus('nonobserve', 'offline');
-      }
-    }
-
-    // WebSocket connection for both modes
-    const socket = new WebSocket(`ws://${window.location.hostname}:3000`);
-
-    socket.onopen = () => {
-      console.log("✅ WebSocket connected");
-    };
-
-    socket.onclose = () => {
-      console.log("⚠️ WebSocket disconnected");
-      updateESPStatus('observe', 'offline');
-    };
-
-    socket.onerror = (err) => {
-      console.error("❌ WebSocket error:", err);
-      updateESPStatus('observe', 'offline');
-    };
-
-    socket.onmessage = (event) => {
-      console.log("📩 WebSocket message:", event.data);
-      try {
-        const data = JSON.parse(event.data);
-        
-        if (data.type === 'esp_status') {
-          espObserveOnline = data.observe === 'online';
-          espNonObserveOnline = data.nonObserve === 'online';
-          updateESPStatus('observe', data.observe);
-          updateESPStatus('nonobserve', data.nonObserve);
-        } else if (data.mode === "observe") {
-          updateObserve(data);
-        } else if (data.mode === "nonobserve") {
-          updateNonObserveFromWebSocket(data);
-        }
-      } catch (err) {
-        console.error("Error parsing WebSocket message:", err);
-      }
-    };
-
-    // Initial load
-    document.addEventListener('DOMContentLoaded', function() {
-      initializeCharts();
-      updateDataCounts();
-      startAutoPolling();
-      fetchNonObserve();
-      
-      window.addEventListener('resize', function() {
-        if (powerChart) powerChart.resize();
-        if (throughputChart) throughputChart.resize();
-        if (delayChart) delayChart.resize();
-      });
-    });
-  </script>
+  <script src="main.js"></script>
 </body>
 </html>

@@ -1,325 +1,278 @@
+
+// ======================== IMPORT MODULE ==========================
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
-const http = require('http');
+const fs = require('fs');
 const WebSocket = require('ws');
 const coap = require('coap');
 const db = require('./db');
+const http = require('http');
 
 const app = express();
-const server = http.createServer(app);
-const wss = new WebSocket.Server({ server });
 
+// ======================== HTTP SERVER ============================
+const server = http.createServer(app);
+
+// WebSocket manual upgrade
+const wss = new WebSocket.Server({ noServer: true });
+
+server.on('upgrade', (request, socket, head) => {
+  console.log("🔄 WebSocket Upgrade:", request.url);
+  if (request.url === '/ws') {
+    console.log("✅ Upgrade ke WebSocket /ws");
+    wss.handleUpgrade(request, socket, head, (ws) => {
+      wss.emit('connection', ws, request);
+    });
+  } else {
+    console.log("❌ Bukan endpoint /ws -> reject");
+    socket.destroy();
+  }
+});
+
+// On WebSocket connect
+wss.on('connection', (ws, request) => {
+  console.log('🔌 WebSocket client connected:', request.socket.remoteAddress);
+  ws.send(JSON.stringify({
+    type: 'welcome',
+    message: 'Connected to WebSocket',
+    timestamp: new Date().toISOString()
+  }));
+
+  ws.on('close', () => console.log('❌ WebSocket disconnected'));
+});
+
+// ======================== MIDDLEWARE ==============================
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
+// ======================== CONSTANTS ===============================
 const COAP_PORT = 5683;
-const HTTP_PORT = 3000;
+const HTTPS_PORT = 3000;
 
-// Data terbaru untuk kedua mode dengan timestamp
+// ======================== SENSOR MEMORY ===========================
 let latestObserveData = null;
 let latestNonObserveData = null;
+
 let lastObserveUpdate = null;
 let lastNonObserveUpdate = null;
 
-// Timeout ESP offline (10 detik)
-const ESP_TIMEOUT = 10000;
+const ESP_TIMEOUT = 10000; // 10 detik
 
-// ================== Fungsi Cek Status ESP ==================
+// tracking untuk throughput
+let lastObserveReceive = null;
+let lastNonObserveReceive = null;
+
+// ======================== HELPER FUNCTIONS ========================
+function computeThroughput(bytes, now, last) {
+  if (!last) return bytes * 8;
+  const elapsed = (now - last) / 1000;
+  if (elapsed <= 0) return bytes * 8;
+  return Math.round((bytes * 8) / elapsed);
+}
+
 function checkESPStatus() {
   const now = Date.now();
-  const observeStatus = lastObserveUpdate && (now - lastObserveUpdate < ESP_TIMEOUT) ? 'online' : 'offline';
-  const nonObserveStatus = lastNonObserveUpdate && (now - lastNonObserveUpdate < ESP_TIMEOUT) ? 'online' : 'offline';
-  
-  return { observeStatus, nonObserveStatus };
+  return {
+    observeStatus:
+      lastObserveUpdate && (now - lastObserveUpdate < ESP_TIMEOUT)
+        ? 'online'
+        : 'offline',
+
+    nonObserveStatus:
+      lastNonObserveUpdate && (now - lastNonObserveUpdate < ESP_TIMEOUT)
+        ? 'online'
+        : 'offline'
+  };
 }
 
-// ================== Fungsi Broadcast ke WebSocket ==================
-function broadcastData(data, mode) {
-  const espStatus = checkESPStatus();
-  const message = JSON.stringify({ 
-    mode: mode,
-    distance: data.distance,
-    power: data.power,
-    timestamp: new Date().toISOString(),
-    espStatus: mode === 'observe' ? espStatus.observeStatus : espStatus.nonObserveStatus
-  });
-  
+// Broadcast WebSocket
+function broadcastWS(obj) {
+  const msg = JSON.stringify(obj);
   wss.clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(message);
-      console.log(`WebSocket data sent (${mode}):`, message);
-    }
+    if (client.readyState === WebSocket.OPEN) client.send(msg);
   });
 }
 
-// ================== Fungsi Broadcast Status ESP ==================
-function broadcastESPStatus() {
-  const espStatus = checkESPStatus();
-  const statusMessage = JSON.stringify({
-    type: 'esp_status',
-    observe: espStatus.observeStatus,
-    nonObserve: espStatus.nonObserveStatus,
-    timestamp: new Date().toISOString()
-  });
-  
-  wss.clients.forEach(client => {
-    if (client.readyState === WebSocket.OPEN) {
-      client.send(statusMessage);
-    }
-  });
-}
-
-// ================== CoAP SERVER dengan 2 Jalur ==================
+// ======================== COAP SERVER =============================
 const coapServer = coap.createServer();
 
 coapServer.on('request', (req, res) => {
-  console.log(`📥 CoAP Request: ${req.method} ${req.url} from ${req.rsinfo.address}`);
+  console.log(`📥 CoAP Request: ${req.method} ${req.url}`);
 
-
-// ================== JALUR OBSERVE (ESP 1) ==================
-if (req.method === 'PUT' && req.url === '/sensor/observe') {
-  try {
-    const payload = req.payload.toString();
-    console.log('Payload dari ESP (Observer):', payload);
-
-    let newData;
+  // ================================================================
+  // ===============   OBSERVE /sensor/observe   ====================
+  // ================================================================
+  if (req.method === 'PUT' && req.url === '/sensor/observe') {
     try {
-      // Jika payload dalam format JSON
-      const jsonData = JSON.parse(payload);
-      newData = {
-        distance: jsonData.distance || 0,
-        power: jsonData.power || 0,
+      const raw = req.payload.toString();
+      console.log("Observer Payload:", raw);
+
+      let json = JSON.parse(raw);
+
+      const now = Date.now();
+      const payloadSize = req.payload.length;
+
+      // PERBAIKAN: Langsung gunakan t_send sebagai milidetik (tanpa konversi)
+      const delay = json.t_send ? now - Number(json.t_send) : 0;
+
+      // NEW: throughput
+      const throughput = computeThroughput(payloadSize, now, lastObserveReceive);
+      lastObserveReceive = now;
+
+      latestObserveData = {
+        distance: json.distance || 0,
+        power: json.power || 0,
+        delay,
+        throughput,
         timestamp: new Date()
       };
-    } catch {
-      // Fallback untuk payload sederhana (angka saja)
-      const level = parseInt(payload);
-      newData = {
-        distance: isNaN(level) ? 0 : level,
-        power: 0,
-        timestamp: new Date()
-      };
-    }
 
-    // Simpan dan update status
-    latestObserveData = newData;
-    lastObserveUpdate = Date.now();
+      lastObserveUpdate = now;
 
-    console.log('✅ Data dari Observer diterima:', newData);
+      // Kirim realtime WS
+      broadcastWS({
+        mode: "observe",
+        ...latestObserveData
+      });
 
-    // Kirim ke WebSocket frontend (realtime)
-    broadcastData(newData, 'observe');
-
-    // Simpan ke database
-    db.query(
-      'INSERT INTO sensor_data (mode, distance, power, timestamp) VALUES (?, ?, ?, ?)',
-      ['observe', newData.distance, newData.power, newData.timestamp],
-      (err) => {
-        if (err) console.error('DB insert error:', err);
-        else console.log('💾 Data Pseudo-Observer disimpan ke DB');
-      }
-    );
-
-    // Kirim respon sukses ke ESP
-    res.code = '2.04';
-    res.end('OK');
-  } catch (err) {
-    console.error('❌ Error parsing Observer data:', err);
-    res.code = '4.00';
-    res.end('Bad Request');
-  }
-}
-
-// Optional: jika tetap ingin GET /sensor/observe untuk debug manual
-else if (req.method === 'GET' && req.url === '/sensor/observe') {
-  res.setOption('Content-Format', 'application/json');
-  if (latestObserveData) {
-    res.end(JSON.stringify({
-      ...latestObserveData,
-      status: 'latest'
-    }));
-  } else {
-    res.end(JSON.stringify({
-      distance: 0,
-      power: 0,
-      status: 'no data'
-    }));
-  }
-}
-
-  // ================== JALUR NON-OBSERVE (ESP 2) ==================
-  
-  // ==== PUT /sensor/nonobserve -> Data dari ESP Non-Observe ====
-  else if (req.method === 'PUT' && req.url === '/sensor/nonobserve') {
-    try {
-      const payload = req.payload.toString();
-      console.log('Payload mentah dari ESP Non-Observe:', payload);
-
-      let newData;
-      
-      try {
-        // Parse JSON dari ESP Non-Observe (format sederhana)
-        const jsonData = JSON.parse(payload);
-        newData = {
-          distance: jsonData.distance || 0,
-          power: jsonData.power || 0,
-          timestamp: new Date()
-        };
-        console.log('✅ Data NON-OBSERVE diterima dari ESP:', newData);
-      } catch (jsonError) {
-        // Fallback: jika bukan JSON, anggap sebagai angka saja (format lama)
-        const level = parseInt(payload);
-        newData = {
-          distance: level,
-          power: 0,
-          timestamp: new Date()
-        };
-        console.log('✅ Data NON-OBSERVE (legacy) diterima dari ESP:', newData);
-      }
-
-      latestNonObserveData = newData;
-      lastNonObserveUpdate = Date.now();
-
-      // Kirim ke WebSocket Client sebagai NON-OBSERVE
-      broadcastData(newData, 'nonobserve');
-
-      // Simpan ke database sebagai NON-OBSERVE
+      // Simpan ke DB
       db.query(
-        'INSERT INTO sensor_data (mode, distance, power, timestamp) VALUES (?, ?, ?, ?)',
-        ['nonobserve', newData.distance, newData.power, newData.timestamp],
-        (err) => {
-          if (err) console.error('DB insert error:', err);
-          else console.log('✅ Data NON-OBSERVE disimpan ke database');
-        }
+        `INSERT INTO sensor_data (mode, distance, power, throughput, delay)
+         VALUES (?, ?, ?, ?, ?)`,
+        ['observe', json.distance || 0, json.power || 0, throughput, delay],
+        (err) => err && console.error("DB Error:", err)
       );
 
       res.code = '2.04';
-      res.end('OK');
+      res.end("OK");
     } catch (err) {
-      console.error('Error parsing NON-OBSERVE data:', err);
+      console.error("Observer Parse Error:", err);
       res.code = '4.00';
-      res.end('Bad Request');
+      res.end("Bad JSON");
     }
   }
 
-  // ==== GET /sensor/nonobserve -> Polling dari ESP Non-Observe ====
-  else if (req.method === 'GET' && req.url === '/sensor/nonobserve') {
+  // ================================================================
+  // ============   NONOBSERVE /sensor/nonobserve   =================
+  // ================================================================
+  else if (req.method === 'PUT' && req.url === '/sensor/nonobserve') {
     try {
-      const espStatus = checkESPStatus();
-      if (latestNonObserveData && espStatus.nonObserveStatus === 'online') {
-        console.log('📡 Data NON-OBSERVE dikirim ke ESP:', latestNonObserveData);
-        res.setOption('Content-Format', 'application/json');
-        res.end(JSON.stringify(latestNonObserveData));
-      } else {
-        res.setOption('Content-Format', 'application/json');
-        res.end(JSON.stringify({ 
-          distance: 0, 
-          power: 0,
-          status: 'offline'
-        }));
-      }
+      const raw = req.payload.toString();
+      console.log("NonObserve Payload:", raw);
+
+      let json = JSON.parse(raw);
+
+      const now = Date.now();
+      const payloadSize = req.payload.length;
+
+      // PERBAIKAN: Langsung gunakan t_send sebagai milidetik (tanpa konversi)
+      const delay = json.t_send ? now - Number(json.t_send) : 0;
+
+      const throughput = computeThroughput(payloadSize, now, lastNonObserveReceive);
+      lastNonObserveReceive = now;
+
+      latestNonObserveData = {
+        distance: json.distance || 0,
+        power: json.power || 0,
+        delay,
+        throughput,
+        timestamp: new Date()
+      };
+
+      lastNonObserveUpdate = now;
+
+      broadcastWS({
+        mode: "nonobserve",
+        ...latestNonObserveData
+      });
+
+      // save DB
+      db.query(
+        `INSERT INTO sensor_data (mode, distance, power, throughput, delay)
+         VALUES (?, ?, ?, ?, ?)`,
+        ['nonobserve', json.distance || 0, json.power || 0, throughput, delay],
+        (err) => err && console.error("DB Error:", err)
+      );
+
+      res.code = '2.04';
+      res.end("OK");
     } catch (err) {
-      console.error('Error preparing NON-OBSERVE data:', err);
+      console.error("NonObserve parse error:", err);
       res.code = '4.00';
-      res.end('Bad Request');
+      res.end("Bad JSON");
     }
   }
 
   else {
     res.code = '4.04';
-    res.end('Not Found');
+    res.end("Not Found");
   }
 });
 
-// ================== HTTP Routes untuk Frontend ==================
+// ======================== HTTP API ===============================
 
-// Route untuk Non-Observe polling dari frontend
-app.get('/api/nonobserve', (req, res) => {
-  // console.log('📡 HTTP Request NON-OBSERVE diterima');
-  
-  const espStatus = checkESPStatus();
-  if (latestNonObserveData && espStatus.nonObserveStatus === 'online') {
-    const responseData = {
-      ...latestNonObserveData,
-      timestamp: new Date().toISOString(),
-      espStatus: 'online'
-    };
-    res.json(responseData);
-  } else {
-    res.json({ 
-      distance: null, 
-      power: null,
-      timestamp: new Date().toISOString(),
-      espStatus: 'offline'
-    });
-  }
-});
-
-// Route untuk Observe data terbaru
+// OBSERVE
 app.get('/api/observe', (req, res) => {
-  const espStatus = checkESPStatus();
-  if (latestObserveData && espStatus.observeStatus === 'online') {
-    const responseData = {
-      ...latestObserveData,
-      timestamp: new Date().toISOString(),
-      espStatus: 'online'
-    };
-    res.json(responseData);
-  } else {
-    res.json({ 
-      distance: null, 
-      power: null,
-      timestamp: new Date().toISOString(),
-      espStatus: 'offline'
-    });
-  }
+  const s = checkESPStatus();
+  res.json({
+    ...latestObserveData,
+    espStatus: s.observeStatus
+  });
 });
 
-// Route untuk mendapatkan status ESP
+// NONOBSERVE
+app.get('/api/nonobserve', (req, res) => {
+  const s = checkESPStatus();
+  res.json({
+    ...latestNonObserveData,
+    espStatus: s.nonObserveStatus
+  });
+});
+
+// STATUS ESP
 app.get('/api/esp-status', (req, res) => {
-  const espStatus = checkESPStatus();
-  res.json(espStatus);
+  res.json(checkESPStatus());
 });
 
-// Route untuk mendapatkan data historis
+// HISTORY
 app.get('/api/history', (req, res) => {
   const mode = req.query.mode;
   const limit = parseInt(req.query.limit) || 50;
-  
-  if (!mode || (mode !== 'observe' && mode !== 'nonobserve')) {
-    return res.status(400).json({ error: 'Parameter mode harus observe atau nonobserve' });
-  }
-  
+
+  if (!mode) return res.status(400).json({ error: "mode required" });
+
   db.query(
-    'SELECT * FROM sensor_data WHERE mode = ? ORDER BY timestamp DESC LIMIT ?',
+    `SELECT * FROM sensor_data WHERE mode = ? ORDER BY id DESC LIMIT ?`,
     [mode, limit],
-    (err, results) => {
-      if (err) {
-        console.error('Error fetching history:', err);
-        res.status(500).json({ error: 'Database error' });
-      } else {
-        res.json(results.reverse());
-      }
+    (err, rows) => {
+      if (err) return res.status(500).json({ error: "DB error" });
+      res.json(rows.reverse());
     }
   );
 });
 
+// Serve index
 app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, '../frontend/index.html'));
 });
 
-// ================== Start Servers ==================
+// Auto broadcast status tiap 3 detik
+setInterval(() => {
+  const st = checkESPStatus();
+  broadcastWS({
+    type: "esp_status",
+    ...st,
+    timestamp: new Date().toISOString()
+  });
+}, 3000);
 
-// Periodic status broadcast setiap 3 detik
-setInterval(broadcastESPStatus, 3000);
-
-coapServer.listen(COAP_PORT, '10.55.1.148', () => {
-  console.log(`✅ CoAP Server running on coap://10.55.1.148:${COAP_PORT}`);
-  console.log('📡 Endpoints available:');
+// ======================== START SERVER ===========================
+coapServer.listen(COAP_PORT, '0.0.0.0', () => {
+  console.log(`✅ CoAP Server running at coap://0.0.0.0:${COAP_PORT}`);
 });
 
-server.listen(HTTP_PORT, '0.0.0.0', () => {
-  console.log(`✅ HTTP/WebSocket running on http://localhost:${HTTP_PORT}`);
+server.listen(HTTPS_PORT, '0.0.0.0', () => {
+  console.log(`✅ HTTP/WebSocket running at http://localhost:${HTTPS_PORT}`);
 });
